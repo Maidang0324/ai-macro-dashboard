@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 宏观仪表盘</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --ink: #17191f;
+      --muted: #657082;
+      --line: #dce1e8;
+      --green: #1b8f5a;
+      --red: #c83e45;
+      --amber: #b57612;
+      --blue: #2b67b8;
+      --teal: #17818b;
+      --violet: #6b58a8;
+      --shadow: 0 12px 30px rgba(29, 36, 48, .08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+    }
+
+    .side {
+      background: #20252d;
+      color: #f3f6fa;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.15;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .brand p,
+    .side-note {
+      margin: 0;
+      color: #bdc7d5;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .scorebox {
+      border: 1px solid rgba(255,255,255,.16);
+      padding: 16px;
+      border-radius: 8px;
+      background: rgba(255,255,255,.06);
+    }
+
+    .score-label {
+      color: #bdc7d5;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: end;
+      gap: 10px;
+    }
+
+    .score {
+      font-size: 48px;
+      line-height: 1;
+      font-weight: 780;
+    }
+
+    .score-status {
+      padding-bottom: 6px;
+      font-weight: 680;
+      color: #9ae1bd;
+    }
+
+    .meter {
+      height: 10px;
+      background: rgba(255,255,255,.18);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .meter span {
+      display: block;
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #c83e45, #d69a32, #1b8f5a);
+    }
+
+    .main {
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+      align-content: start;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .segmented,
+    .select-wrap {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .segmented button {
+      min-width: 52px;
+      height: 38px;
+      border: 0;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      cursor: pointer;
+      color: #4c5969;
+      font-weight: 680;
+    }
+
+    .segmented button:last-child {
+      border-right: 0;
+    }
+
+    .segmented button.active {
+      background: #20252d;
+      color: #fff;
+    }
+
+    select {
+      height: 38px;
+      border: 0;
+      padding: 0 32px 0 10px;
+      background: transparent;
+      color: #263241;
+      outline: none;
+      font: inherit;
+      font-weight: 680;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-grid;
+      place-items: center;
+      box-shadow: 0 1px 0 rgba(22, 29, 37, .03);
+    }
+
+    .icon-btn:hover {
+      border-color: #aeb8c5;
+    }
+
+    .status-pill {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .card,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .card {
+      min-height: 230px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .metric-title {
+      font-weight: 760;
+      line-height: 1.25;
+    }
+
+    .metric-sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      margin-top: 4px;
+    }
+
+    .metric-date {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .tag {
+      font-size: 12px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: #eef2f6;
+      color: #4c5969;
+      white-space: nowrap;
+    }
+
+    .source-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: #344154;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .source-btn:hover {
+      border-color: #aeb8c5;
+    }
+
+    .value-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .value-box {
+      border: 1px solid #edf0f3;
+      border-radius: 8px;
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .value-label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .value {
+      font-size: 24px;
+      line-height: 1.1;
+      font-weight: 780;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .expect-input {
+      width: 100%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 24px;
+      line-height: 1.1;
+      font-weight: 780;
+      outline: none;
+      min-width: 0;
+    }
+
+    .delta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .delta strong {
+      color: var(--ink);
+    }
+
+    .impact {
+      border-left: 4px solid var(--blue);
+      padding: 9px 10px;
+      background: #f5f8fc;
+      border-radius: 0 8px 8px 0;
+      color: #344154;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .trend {
+      width: 100%;
+      height: 44px;
+    }
+
+    .chart-panel {
+      display: grid;
+      gap: 12px;
+    }
+
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: start;
+      flex-wrap: wrap;
+    }
+
+    .chart-title {
+      font-weight: 760;
+      font-size: 17px;
+    }
+
+    .chart-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .big-chart {
+      width: 100%;
+      height: 280px;
+      display: block;
+    }
+
+    .chart-tip {
+      min-height: 22px;
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .lower-good {
+      color: var(--green);
+    }
+
+    .higher-bad {
+      color: var(--red);
+    }
+
+    .neutral {
+      color: var(--amber);
+    }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1.4fr .9fr;
+      gap: 14px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+
+    .brief {
+      line-height: 1.7;
+      color: #344154;
+      margin: 0;
+    }
+
+    .calendar {
+      display: grid;
+      gap: 10px;
+    }
+
+    .provider-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .provider {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-top: 1px solid #edf0f3;
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .provider strong {
+      font-weight: 730;
+    }
+
+    .provider-ok {
+      color: var(--green);
+      white-space: nowrap;
+    }
+
+    .provider-fail {
+      color: var(--red);
+      white-space: nowrap;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(17, 24, 39, .48);
+      z-index: 10;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal {
+      width: min(560px, 100%);
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 24px 70px rgba(0,0,0,.22);
+      border: 1px solid var(--line);
+      padding: 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      color: #344154;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .modal-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .modal-meta div {
+      border: 1px solid #edf0f3;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .modal-meta span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .official-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background: #20252d;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 680;
+      margin-top: 8px;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 92px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #edf0f3;
+    }
+
+    .event:last-child {
+      border-bottom: 0;
+    }
+
+    .date {
+      font-weight: 730;
+      color: #263241;
+    }
+
+    .event-name {
+      color: #334155;
+      line-height: 1.4;
+    }
+
+    .days {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .sources {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+      margin-top: auto;
+    }
+
+    @media (max-width: 1180px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .side {
+        display: grid;
+        grid-template-columns: 1fr 260px;
+        align-items: center;
+      }
+
+      .grid {
+        grid-template-columns: repeat(2, minmax(240px, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .main {
+        padding: 18px;
+      }
+
+      .side {
+        padding: 22px 18px;
+        grid-template-columns: 1fr;
+      }
+
+      .grid,
+      .panels {
+        grid-template-columns: 1fr;
+      }
+
+      .toolbar {
+        align-items: stretch;
+      }
+
+      .actions {
+        width: 100%;
+      }
+
+      .status-pill {
+        flex: 1;
+      }
+
+      .event {
+        grid-template-columns: 80px 1fr;
+      }
+
+      .days {
+        grid-column: 2;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <h1>AI 成长股宏观仪表盘</h1>
+        <p>把通胀、就业、利率和美债收益率放在同一张桌上，看市场愿不愿意给 AI 板块高估值。</p>
+      </div>
+
+      <section class="scorebox" aria-label="AI估值环境评分">
+        <div class="score-label">AI 估值环境评分</div>
+        <div class="score-row">
+          <div class="score" id="score">--</div>
+          <div class="score-status" id="scoreStatus">加载中</div>
+        </div>
+        <div class="meter" aria-hidden="true"><span id="scoreMeter"></span></div>
+      </section>
+
+      <p class="side-note">类比来看：宏观指标是天气，AI 公司财报是庄稼。天气好不代表一定丰收，但坏天气会让估值更难抬头。</p>
+      <div class="sources">前端请求本地后端代理；API key 留在服务器侧。接口不可用时，会显示备用样例并标记状态。</div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <h2>实际值 vs 期望值</h2>
+        <div class="actions">
+          <div class="segmented" aria-label="选择历史范围">
+            <button class="range-btn active" data-range="1y">1年</button>
+            <button class="range-btn" data-range="2y">2年</button>
+            <button class="range-btn" data-range="5y">5年</button>
+          </div>
+          <div class="select-wrap">
+            <select id="chartMetric" aria-label="选择趋势图指标"></select>
+          </div>
+          <span class="status-pill" id="loadStatus">准备加载数据</span>
+          <button class="icon-btn" id="refreshBtn" title="刷新数据" aria-label="刷新数据">↻</button>
+          <button class="icon-btn" id="resetBtn" title="重置期望值" aria-label="重置期望值">⌁</button>
+        </div>
+      </div>
+
+      <section class="grid" id="metricGrid" aria-label="核心指标"></section>
+
+      <section class="panel chart-panel">
+        <div class="chart-head">
+          <div>
+            <div class="chart-title" id="chartTitle">趋势图</div>
+            <div class="chart-sub" id="chartSub">选择一个指标查看历史走势</div>
+          </div>
+          <div class="chart-tip" id="chartTip">悬停或点击图上的点查看具体时间。</div>
+        </div>
+        <div id="bigChart"></div>
+      </section>
+
+      <section class="panels">
+        <div class="panel">
+          <h3>今日白话解读</h3>
+          <p class="brief" id="brief">正在读取指标。</p>
+          <div class="provider-list" id="providerList"></div>
+        </div>
+        <div class="panel">
+          <h3>重要会议倒计时</h3>
+          <div class="calendar" id="calendar"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="sourceModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modalTitle">数据来源</h3>
+        <button class="modal-close" id="modalClose" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const fallbackMetrics = [
+      {
+        id: "corePce",
+        name: "核心 PCE",
+        sub: "美联储偏爱的通胀温度计",
+        unit: "%",
+        actual: 3.3,
+        expected: 3.3,
+        better: "lower",
+        source: "FRED/BEA",
+        latestLabel: "年化同比",
+        period: "2026-04",
+        releaseDate: "2026-05-28",
+        asOf: "2026-04",
+        sourceUrl: "https://www.bea.gov/index.php/news/2026/personal-income-and-outlays-april-2026",
+        sourceTitle: "BEA Personal Income and Outlays, April 2026",
+        sourceSummary: "BEA 口径：核心 PCE 指数，2026年4月较去年同期上涨 3.3%。",
+        trend: [
+          { date: "2025-12", value: 3.0 },
+          { date: "2026-01", value: 3.1 },
+          { date: "2026-02", value: 3.0 },
+          { date: "2026-03", value: 3.2 },
+          { date: "2026-04", value: 3.3 }
+        ],
+        explainHigher: "通胀比预期更热，降息可能变慢，AI 高估值会被重新打算盘。",
+        explainLower: "通胀比预期更凉，市场更敢押降息，成长股估值压力下降。"
+      },
+      {
+        id: "payrolls",
+        name: "非农就业",
+        sub: "看经济有没有太热或突然变冷",
+        unit: "K",
+        actual: 172,
+        expected: 80,
+        better: "middle",
+        source: "BLS/FRED",
+        latestLabel: "新增就业",
+        period: "2026-05",
+        releaseDate: "2026-06-05",
+        asOf: "2026-05",
+        sourceUrl: "https://www.bls.gov/news.release/archives/empsit_06052026.htm",
+        sourceTitle: "BLS Employment Situation, May 2026",
+        sourceSummary: "BLS 口径：2026年5月总非农就业增加 172,000，失业率 4.3%。",
+        trend: [
+          { date: "2026-01", value: 111 },
+          { date: "2026-02", value: 102 },
+          { date: "2026-03", value: 120 },
+          { date: "2026-04", value: 22 },
+          { date: "2026-05", value: 172 }
+        ],
+        explainHigher: "就业强过预期，说明经济有韧性；但太强也会让美联储不急着降息。",
+        explainLower: "就业弱过预期，短期可能利好降息预期；如果太弱，市场会开始担心衰退。"
+      },
+      {
+        id: "tenYear",
+        name: "10年期美债收益率",
+        sub: "成长股估值的无形秤砣",
+        unit: "%",
+        actual: 4.47,
+        expected: 4.25,
+        better: "lower",
+        source: "FRED/Yahoo",
+        latestLabel: "当前收益率",
+        period: "2026-06-04",
+        releaseDate: "2026-06-05",
+        asOf: "2026-06-04",
+        sourceUrl: "https://www.federalreserve.gov/releases/h15/",
+        sourceTitle: "Federal Reserve H.15 Selected Interest Rates",
+        sourceSummary: "Fed H.15 口径：10-year Treasury constant maturity，2026-06-04 为 4.47%。",
+        trend: [
+          { date: "2026-05-29", value: 4.45 },
+          { date: "2026-06-01", value: 4.47 },
+          { date: "2026-06-02", value: 4.46 },
+          { date: "2026-06-03", value: 4.49 },
+          { date: "2026-06-04", value: 4.47 }
+        ],
+        explainHigher: "美债收益率高过预期，投资人会觉得安全资产更香，AI 股票估值容易被压。",
+        explainLower: "美债收益率低过预期，估值折现压力变小，成长股更容易喘口气。"
+      },
+      {
+        id: "fedRate",
+        name: "美联储利率",
+        sub: "官方资金价格，决定刹车踩多深",
+        unit: "%",
+        actual: 3.63,
+        expected: 3.63,
+        better: "lower",
+        source: "Federal Reserve/FRED",
+        latestLabel: "目标区间中位数",
+        period: "2026-04-29",
+        releaseDate: "2026-04-29",
+        asOf: "2026-04-29",
+        sourceUrl: "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260429a.htm",
+        sourceTitle: "Federal Reserve FOMC Statement, April 29, 2026",
+        sourceSummary: "FOMC 口径：目标区间 3.50%-3.75%，仪表盘用中位数 3.63% 参与评分。",
+        trend: [
+          { date: "2025-09", value: 4.13 },
+          { date: "2025-12", value: 3.63 },
+          { date: "2026-01", value: 3.63 },
+          { date: "2026-03", value: 3.63 },
+          { date: "2026-04", value: 3.63 }
+        ],
+        explainHigher: "政策利率高于市场预期，钱更贵，成长股估值通常更难受。",
+        explainLower: "政策利率低于市场预期，钱变便宜的想象空间更大，成长股更容易受益。"
+      }
+    ];
+
+    const defaultExpectations = Object.fromEntries(fallbackMetrics.map(metric => [metric.id, metric.expected]));
+    const fomcEvents = [
+      { date: "2026-06-17", name: "FOMC 利率决议 + 点阵图" },
+      { date: "2026-07-29", name: "FOMC 利率决议" },
+      { date: "2026-09-16", name: "FOMC 利率决议 + 点阵图" },
+      { date: "2026-10-28", name: "FOMC 利率决议" },
+      { date: "2026-12-09", name: "FOMC 利率决议 + 点阵图" }
+    ];
+
+    let metrics = structuredClone(fallbackMetrics);
+    let serverExpectations = { ...defaultExpectations };
+    let providerStatuses = [];
+    let selectedRange = "1y";
+    let selectedChartMetric = "payrolls";
+
+    const format = (value, unit) => {
+      if (value === null || Number.isNaN(value)) return "--";
+      if (unit === "K") return `${Math.round(value)}K`;
+      return `${Number(value).toFixed(2)}${unit}`;
+    };
+
+    const readExpectations = () => {
+      try {
+        return { ...serverExpectations, ...JSON.parse(localStorage.getItem("macroExpectations") || "{}") };
+      } catch {
+        return { ...serverExpectations };
+      }
+    };
+
+    const saveExpectation = (id, value) => {
+      const current = readExpectations();
+      current[id] = Number(value);
+      localStorage.setItem("macroExpectations", JSON.stringify(current));
+    };
+
+    const deltaClass = (metric, delta) => {
+      if (Math.abs(delta) < 0.001) return "neutral";
+      if (metric.better === "lower") return delta < 0 ? "lower-good" : "higher-bad";
+      if (metric.better === "higher") return delta > 0 ? "lower-good" : "higher-bad";
+      return Math.abs(delta) < 25 ? "lower-good" : "neutral";
+    };
+
+    const scoreMetric = (metric) => {
+      const expected = readExpectations()[metric.id];
+      const delta = metric.actual - expected;
+      if (metric.better === "lower") return delta <= 0 ? 25 : Math.max(0, 25 - delta * 30);
+      if (metric.better === "higher") return delta >= 0 ? 25 : Math.max(0, 25 + delta * 30);
+      return Math.max(0, 25 - Math.abs(delta) * 0.6);
+    };
+
+    const trendPoints = (metric) => (metric.trend || [])
+      .map((point, index) => typeof point === "number" ? { date: String(index + 1), value: point } : point)
+      .filter(point => point && Number.isFinite(Number(point.value)))
+      .map(point => ({ date: point.date, value: Number(point.value) }));
+
+    const makeSparkline = (values, color) => {
+      const pointsData = (values || [])
+        .map((point, index) => typeof point === "number" ? { date: String(index + 1), value: point } : point)
+        .filter(point => point && Number.isFinite(Number(point.value)));
+      if (pointsData.length < 2) return "";
+      const width = 260;
+      const height = 44;
+      const nums = pointsData.map(point => Number(point.value));
+      const min = Math.min(...nums);
+      const max = Math.max(...nums);
+      const range = max - min || 1;
+      const points = pointsData.map((point, index) => {
+        const x = (index / (pointsData.length - 1)) * width;
+        const y = height - ((Number(point.value) - min) / range) * 34 - 5;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      return `<svg class="trend" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+        <polyline fill="none" stroke="${color}" stroke-width="3" points="${points}" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      </svg>`;
+    };
+
+    const renderMetrics = () => {
+      const expectations = readExpectations();
+      const grid = document.getElementById("metricGrid");
+      grid.innerHTML = metrics.map(metric => {
+        const expected = expectations[metric.id];
+        const delta = metric.actual - expected;
+        const cls = deltaClass(metric, delta);
+        const direction = delta > 0 ? "高于期望" : delta < 0 ? "低于期望" : "符合期望";
+        const explain = delta > 0 ? metric.explainHigher : delta < 0 ? metric.explainLower : "实际值和期望值接近，市场通常会把注意力转向下一份数据或鲍威尔讲话。";
+        const color = cls === "lower-good" ? "#1b8f5a" : cls === "higher-bad" ? "#c83e45" : "#b57612";
+
+        return `
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <div class="metric-title">${metric.name}</div>
+                <div class="metric-sub">${metric.sub}</div>
+              </div>
+              <button class="source-btn" data-source-id="${metric.id}" title="查看官方来源">${metric.source}</button>
+            </div>
+            <div class="value-row">
+              <div class="value-box">
+                <div class="value-label">实际值 · ${metric.latestLabel}</div>
+                <div class="value">${format(metric.actual, metric.unit)}</div>
+                <div class="metric-date">期数 ${metric.period || metric.asOf || "--"}</div>
+              </div>
+              <label class="value-box">
+                <div class="value-label">期望值 · 可编辑</div>
+                <input class="expect-input" data-id="${metric.id}" type="number" step="0.01" value="${expected}">
+                <div class="metric-date">发布 ${metric.releaseDate || metric.asOf || "--"}</div>
+              </label>
+            </div>
+            <div class="delta">
+              <span>差值</span>
+              <strong class="${cls}">${direction} ${format(Math.abs(delta), metric.unit)}</strong>
+            </div>
+            ${makeSparkline(metric.trend, color)}
+            <div class="impact">${explain}</div>
+          </article>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".expect-input").forEach(input => {
+        input.addEventListener("change", (event) => {
+          saveExpectation(event.target.dataset.id, event.target.value);
+          updateAll();
+        });
+      });
+      document.querySelectorAll(".source-btn").forEach(button => {
+        button.addEventListener("click", () => openSourceModal(button.dataset.sourceId));
+      });
+    };
+
+    const openSourceModal = (id) => {
+      const metric = metrics.find(item => item.id === id);
+      if (!metric) return;
+      const modal = document.getElementById("sourceModal");
+      document.getElementById("modalTitle").textContent = `${metric.name} · 数据来源`;
+      document.getElementById("modalBody").innerHTML = `
+        <p>${metric.sourceSummary || "该指标来自后端代理返回的数据源；如果外部接口不可用，页面会显示备用样例。"}</p>
+        <div class="modal-meta">
+          <div><span>实际值</span>${format(metric.actual, metric.unit)}</div>
+          <div><span>期望值</span>${format(readExpectations()[metric.id], metric.unit)}</div>
+          <div><span>期数/观察日</span>${metric.period || metric.asOf || "--"}</div>
+          <div><span>发布日期/更新日</span>${metric.releaseDate || metric.asOf || "--"}</div>
+        </div>
+        ${metric.sourceUrl ? `<a class="official-link" href="${metric.sourceUrl}" target="_blank" rel="noopener">打开官方网站</a>` : ""}
+      `;
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+    };
+
+    const closeSourceModal = () => {
+      const modal = document.getElementById("sourceModal");
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+    };
+
+    const renderMetricOptions = () => {
+      const select = document.getElementById("chartMetric");
+      select.innerHTML = metrics.map(metric => `<option value="${metric.id}">${metric.name}</option>`).join("");
+      if (!metrics.some(metric => metric.id === selectedChartMetric)) selectedChartMetric = metrics[0]?.id || "payrolls";
+      select.value = selectedChartMetric;
+    };
+
+    const renderBigChart = () => {
+      const metric = metrics.find(item => item.id === selectedChartMetric) || metrics[0];
+      if (!metric) return;
+      const points = trendPoints(metric);
+      document.getElementById("chartTitle").textContent = `${metric.name}趋势`;
+      document.getElementById("chartSub").textContent = `${selectedRange.toUpperCase()} · 数据源 ${metric.source} · 最新期数 ${metric.period || metric.asOf || "--"}`;
+      const tip = document.getElementById("chartTip");
+
+      if (points.length < 2) {
+        document.getElementById("bigChart").innerHTML = `<div class="chart-tip">暂无足够历史数据。</div>`;
+        return;
+      }
+
+      const width = 920;
+      const height = 280;
+      const pad = { top: 20, right: 26, bottom: 36, left: 56 };
+      const values = points.map(point => point.value);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const spread = max - min || 1;
+      const yMin = min - spread * 0.08;
+      const yMax = max + spread * 0.08;
+      const xFor = (index) => pad.left + (index / (points.length - 1)) * (width - pad.left - pad.right);
+      const yFor = (value) => pad.top + ((yMax - value) / (yMax - yMin)) * (height - pad.top - pad.bottom);
+      const line = points.map((point, index) => `${xFor(index).toFixed(1)},${yFor(point.value).toFixed(1)}`).join(" ");
+      const grid = [0, 0.25, 0.5, 0.75, 1].map(step => {
+        const y = pad.top + step * (height - pad.top - pad.bottom);
+        const value = yMax - step * (yMax - yMin);
+        return `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="#edf0f3"></line>
+          <text x="8" y="${y + 4}" fill="#657082" font-size="12">${format(value, metric.unit)}</text>`;
+      }).join("");
+      const circles = points.map((point, index) => {
+        const x = xFor(index);
+        const y = yFor(point.value);
+        const label = `${point.date} · ${format(point.value, metric.unit)}`;
+        return `<circle tabindex="0" role="button" data-label="${label}" cx="${x}" cy="${y}" r="5" fill="#2b67b8" stroke="#fff" stroke-width="2">
+          <title>${label}</title>
+        </circle>`;
+      }).join("");
+      const first = points[0];
+      const last = points[points.length - 1];
+
+      document.getElementById("bigChart").innerHTML = `<svg class="big-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-label="${metric.name}趋势图">
+        ${grid}
+        <polyline fill="none" stroke="#2b67b8" stroke-width="3" points="${line}" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        ${circles}
+        <text x="${pad.left}" y="${height - 10}" fill="#657082" font-size="12">${first.date}</text>
+        <text x="${width - pad.right - 82}" y="${height - 10}" fill="#657082" font-size="12">${last.date}</text>
+      </svg>`;
+
+      tip.textContent = `最新：${last.date} · ${format(last.value, metric.unit)}。`;
+      document.querySelectorAll("#bigChart circle").forEach(circle => {
+        circle.addEventListener("mouseenter", () => { tip.textContent = circle.dataset.label; });
+        circle.addEventListener("focus", () => { tip.textContent = circle.dataset.label; });
+        circle.addEventListener("click", () => { tip.textContent = circle.dataset.label; });
+      });
+    };
+
+    const renderScore = () => {
+      const raw = metrics.reduce((sum, metric) => sum + scoreMetric(metric), 0);
+      const score = Math.max(0, Math.min(100, Math.round(raw)));
+      const label = score >= 70 ? "偏利好" : score >= 45 ? "中性" : "偏压制";
+      document.getElementById("score").textContent = score;
+      document.getElementById("scoreStatus").textContent = label;
+      document.getElementById("scoreMeter").style.width = `${score}%`;
+    };
+
+    const renderBrief = () => {
+      const expectations = readExpectations();
+      const tenYear = metrics.find(metric => metric.id === "tenYear");
+      const pce = metrics.find(metric => metric.id === "corePce");
+      const jobs = metrics.find(metric => metric.id === "payrolls");
+      const rate = metrics.find(metric => metric.id === "fedRate");
+      const pressure = [];
+
+      if (pce.actual > expectations.corePce) pressure.push("核心 PCE 高于期望，说明通胀温度还偏高");
+      if (tenYear.actual > expectations.tenYear) pressure.push("10年期美债收益率高于期望，像一块秤砣压在成长股估值上");
+      if (jobs.actual > expectations.payrolls + 25) pressure.push("非农明显强于期望，美联储可能更不急着降息");
+      if (rate.actual > expectations.fedRate) pressure.push("政策利率高于期望，钱的价格更贵");
+
+      const positive = [];
+      if (pce.actual <= expectations.corePce) positive.push("通胀没有超预期");
+      if (tenYear.actual <= expectations.tenYear) positive.push("美债收益率没有继续施压");
+      if (jobs.actual < expectations.payrolls && jobs.actual > expectations.payrolls - 60) positive.push("就业温和降温，有利于降息预期");
+
+      const text = pressure.length
+        ? `当前宏观环境对 AI 成长股偏谨慎：${pressure.join("；")}。简单说，就是市场会担心“钱还不够便宜”，所以高估值股票容易被多看两眼账本。`
+        : `当前宏观环境对 AI 成长股相对友好：${positive.join("；") || "四个核心指标没有明显超预期压力"}。简单说，天气还可以，市场更愿意给未来增长一点估值空间。`;
+
+      document.getElementById("brief").textContent = text;
+    };
+
+    const renderCalendar = () => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const upcoming = fomcEvents
+        .map(event => ({ ...event, dt: new Date(`${event.date}T00:00:00`) }))
+        .filter(event => event.dt >= today)
+        .slice(0, 4);
+
+      document.getElementById("calendar").innerHTML = upcoming.map(event => {
+        const diff = Math.ceil((event.dt - today) / 86400000);
+        const date = event.dt.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
+        return `<div class="event">
+          <div class="date">${date}</div>
+          <div class="event-name">${event.name}</div>
+          <div class="days">${diff === 0 ? "今天" : `${diff} 天后`}</div>
+        </div>`;
+      }).join("");
+    };
+
+    const renderProviders = () => {
+      const list = document.getElementById("providerList");
+      if (!providerStatuses.length) {
+        list.innerHTML = "";
+        return;
+      }
+      list.innerHTML = providerStatuses.slice(0, 8).map(status => {
+        const metric = status.metric ? ` · ${status.metric}` : "";
+        const detail = status.ok ? "已连接" : (status.error || "未连接");
+        return `<div class="provider">
+          <strong>${status.provider}${metric}</strong>
+          <span class="${status.ok ? "provider-ok" : "provider-fail"}">${detail}</span>
+        </div>`;
+      }).join("");
+    };
+
+    const updateAll = () => {
+      renderMetrics();
+      renderMetricOptions();
+      renderScore();
+      renderBrief();
+      renderCalendar();
+      renderProviders();
+      renderBigChart();
+    };
+
+    const tryFetchActuals = async () => {
+      document.getElementById("loadStatus").textContent = "正在读取后端代理数据";
+      try {
+        const res = await fetch(`/api/dashboard?range=${encodeURIComponent(selectedRange)}`);
+        if (!res.ok) throw new Error("Dashboard API request failed");
+        const data = await res.json();
+        metrics = data.metrics?.length ? data.metrics : structuredClone(fallbackMetrics);
+        serverExpectations = Object.fromEntries(metrics.map(metric => [metric.id, metric.expected]));
+        providerStatuses = data.providerStatuses || [];
+        const okCount = providerStatuses.filter(status => status.ok).length;
+        const time = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
+        document.getElementById("loadStatus").textContent = `后端代理已返回 · ${okCount} 个数据源可用 ${time}`;
+      } catch (error) {
+        providerStatuses = [{ provider: "本地后端代理", ok: false, error: error.message }];
+        document.getElementById("loadStatus").textContent = "后端代理不可用，正在显示备用样例";
+      }
+      updateAll();
+    };
+
+    document.getElementById("refreshBtn").addEventListener("click", tryFetchActuals);
+    document.getElementById("chartMetric").addEventListener("change", (event) => {
+      selectedChartMetric = event.target.value;
+      renderBigChart();
+    });
+    document.querySelectorAll(".range-btn").forEach(button => {
+      button.addEventListener("click", () => {
+        selectedRange = button.dataset.range;
+        document.querySelectorAll(".range-btn").forEach(item => item.classList.toggle("active", item.dataset.range === selectedRange));
+        tryFetchActuals();
+      });
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      localStorage.removeItem("macroExpectations");
+      updateAll();
+    });
+    document.getElementById("modalClose").addEventListener("click", closeSourceModal);
+    document.getElementById("sourceModal").addEventListener("click", (event) => {
+      if (event.target.id === "sourceModal") closeSourceModal();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeSourceModal();
+    });
+
+    updateAll();
+    tryFetchActuals();
+  </script>
+</body>
+</html>
